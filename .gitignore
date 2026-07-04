@@ -1,0 +1,43 @@
+# ── Unity generated / local (non-anchored so they match the nested project too) ──
+[Ll]ibrary/
+[Tt]emp/
+.utmp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+.gradle/
+ExportedObj/
+crashlytics-build.properties
+
+# ── IDE / OS ──
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.user
+*.userprefs
+*.booproj
+*.svd
+*.pidb
+*.suo
+.DS_Store
+Thumbs.db
+
+# ── Build artifacts ──
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# ── Unity meta for ignored folders ──
+/[Aa]ssets/[Aa]ssetStoreTools*
+
+# Temp/backup
+*.tmp
+*.bak
+sysinfo.txt
