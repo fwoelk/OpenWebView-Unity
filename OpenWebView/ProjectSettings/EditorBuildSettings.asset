@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/WebViewKeyboard.unity
+    guid: 7c755bfaa11f945c9b29e0d7665a49c4
+  - enabled: 1
     path: Assets/Samples/OpenWebView/0.1.0/Demo/DemoScene.unity
     guid: 708192a3b4c5d6e7f8091a2b3c4d5e6f
   m_configObjects:
