@@ -266,10 +266,20 @@ namespace OpenWebViewKit
         // Create a private, uniquely-named child to receive UnitySendMessage callbacks. The unique
         // name guarantees per-instance routing even when several panels share a name (e.g. prefab
         // clones). See WebViewCallbackRelay.
+        // GetInstanceID is removed in Unity 6000.5 in favour of GetEntityId.
+        string UniqueId()
+        {
+#if UNITY_6000_5_OR_NEWER
+            return GetEntityId().ToString();
+#else
+            return GetInstanceID().ToString();
+#endif
+        }
+
         void CreateCallbackRelay()
         {
             if (_relay != null) return;
-            var go = new GameObject("OpenWebViewRecv_" + GetInstanceID());
+            var go = new GameObject("OpenWebViewRecv_" + UniqueId());
             go.transform.SetParent(transform, false);
             _relay = go.AddComponent<WebViewCallbackRelay>();
             _relay.Owner = this;
@@ -937,7 +947,7 @@ namespace OpenWebViewKit
             try
             {
                 byte[] png = Convert.FromBase64String(pngBase64);
-                if (_favicon == null) { _favicon = new Texture2D(2, 2) { name = "OpenWebView_Favicon_" + GetInstanceID() }; }
+                if (_favicon == null) { _favicon = new Texture2D(2, 2) { name = "OpenWebView_Favicon_" + UniqueId() }; }
                 if (_favicon.LoadImage(png)) OnFaviconChanged?.Invoke(_favicon); // resizes the texture to the PNG
             }
             catch (Exception e) { Debug.LogWarning("[OpenWebView] favicon decode failed: " + e.Message); }
@@ -963,7 +973,7 @@ namespace OpenWebViewKit
             if (_texture != null) Destroy(_texture);
             _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, false)
             {
-                name = "OpenWebView_" + GetInstanceID(),
+                name = "OpenWebView_" + UniqueId(),
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear
             };
@@ -1069,7 +1079,7 @@ namespace OpenWebViewKit
                     {
                         if (_texture != null) Destroy(_texture);
                         _texture = Texture2D.CreateExternalTexture(_width, _height, TextureFormat.RGBA32, false, true, img);
-                        _texture.name = "OpenWebView_External_" + GetInstanceID();
+                        _texture.name = "OpenWebView_External_" + UniqueId();
                         _texture.wrapMode = TextureWrapMode.Clamp;
                         _texture.filterMode = FilterMode.Bilinear;
                         _externalTextureActive = true;

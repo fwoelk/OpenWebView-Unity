@@ -99,8 +99,6 @@ namespace OpenWebViewKit.Demo
 #endif
         string _urlField;
         string _statusText = "Loading…";
-        bool _recenterPending;    // re-place the panel in front of the user after a don (resume)
-        float _recenterAt;
 
         void Start()
         {
@@ -423,13 +421,6 @@ namespace OpenWebViewKit.Demo
                 PlaceInFront();
                 _placed = true;
             }
-            // After a don (resume), the world-locked panel can end up beside/behind the user (the
-            // headset re-centers on don) — re-place it in front once tracking has settled.
-            if (_recenterPending && Time.time >= _recenterAt)
-            {
-                PlaceInFront();
-                _recenterPending = false;
-            }
             CheckRecenter();
             CheckNav();
 
@@ -450,15 +441,6 @@ namespace OpenWebViewKit.Demo
             Vector3 pos = _camera.transform.position + fwd * _viewDistance;
             pos.y = _camera.transform.position.y;
             _panelTf.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, Vector3.up));
-        }
-
-        void OnApplicationPause(bool paused)
-        {
-            if (paused) return;
-            // Queue a re-place so the panel returns to the front after a don — the headset re-centers on
-            // don, so the world-locked panel can otherwise end up beside/behind the user.
-            _recenterPending = true;
-            _recenterAt = Time.time + _placementDelay;
         }
 
         // Basic VR browser nav (the on-screen GUI buttons aren't usable in the headset): left grip =
