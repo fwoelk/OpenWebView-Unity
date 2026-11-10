@@ -15,6 +15,7 @@ public class WebViewUrlBar : MonoBehaviour
 
         string url = text.Trim();
         if (!url.Contains("://")) url = "https://" + url;
+        Debug.Log("[WebViewUrlBar] Loading " + url);
         _webView.LoadUrl(url);
     }
 }
