@@ -143,6 +143,15 @@ namespace OpenWebViewKit.Demo
                 };
                 _web.OnError += err => { _statusText = "Error: " + err; Debug.Log("[OpenWebView Demo] OnError: " + err); };
                 _web.OnInputFocusChanged += f => { _inputFocused = f; _statusText = f ? "input focused" : "input blurred"; Debug.Log("[OpenWebView Demo] InputFocus: " + f); };
+                // Hover classification: pulse the ray-hand controller so the kind under the ray is
+                // perceptible without looking — Link/Control/Editable/Frame, plus a faint tick on None
+                // so leaving a control (or the panel) is directly observable.
+                _web.OnHoverChanged += (kind, url) =>
+                {
+                    PulseHoverHaptics(kind);
+                    _statusText = "Hover: " + kind;
+                    Debug.Log("[OpenWebView Demo] Hover: " + kind + (string.IsNullOrEmpty(url) ? "" : " " + url));
+                };
                 _web.OnMessage += msg => Debug.Log("[OpenWebView Demo] JS message: " + msg);
                 // Tier-1 page metadata
                 _web.OnTitleChanged += t => { _statusText = "Title: " + t; Debug.Log("[OpenWebView Demo] Title: " + t); };
@@ -458,6 +467,23 @@ namespace OpenWebViewKit.Demo
             bool fwd = rh.isValid && rh.TryGetFeatureValue(UnityEngine.XR.CommonUsages.gripButton, out bool rg) && rg;
             if (fwd && !_fwdHeld && _web.CanGoForward) { _web.Forward(); Debug.Log("[OpenWebView Demo] Forward"); }
             _fwdHeld = fwd;
+        }
+
+        // Pointer-hand haptic for the hover kind: distinct enough to tell Link / Control / Editable /
+        // Frame apart by feel, and a faint tick on None so leaving a control is perceptible.
+        static void PulseHoverHaptics(WebHoverKind kind)
+        {
+            float amplitude, seconds;
+            switch (kind)
+            {
+                case WebHoverKind.Link: amplitude = 0.55f; seconds = 0.025f; break;          // sharp tick
+                case WebHoverKind.Control: amplitude = 0.35f; seconds = 0.040f; break;       // softer tick
+                case WebHoverKind.EditableField: amplitude = 0.45f; seconds = 0.080f; break; // brief buzz
+                case WebHoverKind.Frame: amplitude = 0.25f; seconds = 0.120f; break;         // long low hum
+                default: amplitude = 0.12f; seconds = 0.012f; break;                         // None: faint tick
+            }
+            var hand = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+            if (hand.isValid) hand.SendHapticImpulse(0, amplitude, seconds);
         }
 
         // Re-center the panel in front of the user when the right controller's secondary (B) button
