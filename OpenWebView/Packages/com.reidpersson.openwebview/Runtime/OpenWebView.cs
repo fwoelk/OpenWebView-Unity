@@ -93,6 +93,22 @@ namespace OpenWebViewKit
         /// </summary>
         public event Action<bool> OnInputFocusChanged;
 
+        /// <summary>
+        /// Raised while the pointer moves over the panel, when the KIND of element under it changes —
+        /// at most once per animation frame, and never for an unchanged (kind, url). Drives XR haptics,
+        /// reticle shape, and link previews. For a <see cref="WebHoverKind.Link"/> the string arg is the
+        /// resolved absolute href; otherwise it is empty. <see cref="WebHoverKind.None"/> means the pointer
+        /// is over plain content or has left the panel. Also cached in <see cref="HoveredKind"/>/
+        /// <see cref="HoveredLinkUrl"/>. Android only — never fires in the Editor or on other platforms.
+        /// </summary>
+        public event Action<WebHoverKind, string> OnHoverChanged;
+
+        /// <summary>Kind of element currently under the pointer; None when the pointer left the panel.</summary>
+        public WebHoverKind HoveredKind { get; private set; } = WebHoverKind.None;
+
+        /// <summary>Absolute href of the hovered link, or empty when the hovered element isn't a link.</summary>
+        public string HoveredLinkUrl { get; private set; } = "";
+
         /// <summary>Raised when the page title changes (Android <c>onReceivedTitle</c>). Also cached in <see cref="Title"/>.</summary>
         public event Action<string> OnTitleChanged;
 
@@ -693,6 +709,9 @@ namespace OpenWebViewKit
         internal void HandlePageStarted(string url)
         {
             Url = url ?? "";
+            // A new document invalidates the old classification; the panel re-hit-tests after the load
+            // settles, so clear now rather than leave a reticle pointing at a link that no longer exists.
+            SetHover(WebHoverKind.None, "");
             OnPageStarted?.Invoke(url);
         }
 
@@ -746,6 +765,36 @@ namespace OpenWebViewKit
         internal void HandleInputFocus(string focused)
         {
             OnInputFocusChanged?.Invoke(focused == "1");
+        }
+
+        internal void HandleHoverChanged(string payload)
+        {
+            // Payload: kind SEP url (url only meaningful for Link).
+            int sep = payload.IndexOf(PayloadSeparator);
+            string name = sep < 0 ? payload : payload.Substring(0, sep);
+            string url = sep < 0 ? "" : payload.Substring(sep + 1);
+            WebHoverKind kind;
+            switch (name)
+            {
+                case "Link": kind = WebHoverKind.Link; break;
+                case "Control": kind = WebHoverKind.Control; break;
+                case "Editable": kind = WebHoverKind.Editable; break;
+                case "Frame": kind = WebHoverKind.Frame; break;
+                default: kind = WebHoverKind.None; break;
+            }
+            SetHover(kind, kind == WebHoverKind.Link ? url : "");
+        }
+
+        // Publish a hover state, raising the event only when it actually changed. The page side already
+        // coalesces and de-duplicates, but a fresh document starts with no memory of the old kind, so the
+        // guard also keeps a reload from re-raising an identical state.
+        void SetHover(WebHoverKind kind, string url)
+        {
+            url = url ?? "";
+            if (kind == HoveredKind && url == HoveredLinkUrl) return;
+            HoveredKind = kind;
+            HoveredLinkUrl = url;
+            OnHoverChanged?.Invoke(kind, url);
         }
 
         internal void HandleTitleChanged(string title)
@@ -1121,6 +1170,21 @@ namespace OpenWebViewKit
 
     /// <summary>Kind of JavaScript dialog the page raised.</summary>
     public enum JsDialogKind { Alert, Confirm, Prompt }
+
+    /// <summary>What kind of page element the pointer is over (see <see cref="OpenWebView.OnHoverChanged"/>).</summary>
+    public enum WebHoverKind
+    {
+        /// <summary>Nothing actionable under the pointer, or the pointer left the panel.</summary>
+        None,
+        /// <summary>An element that navigates when activated; the href arrives as the event's string arg.</summary>
+        Link,
+        /// <summary>An element that acts in place when activated (button, select, checkbox, menu item, …).</summary>
+        Control,
+        /// <summary>An element that accepts text entry (textarea, contenteditable, text-like input).</summary>
+        Editable,
+        /// <summary>An embedded document (e.g. a cross-origin iframe): interactive, contents not classified.</summary>
+        Frame
+    }
 
     /// <summary>
     /// A pending JavaScript dialog (<c>alert</c>/<c>confirm</c>/<c>prompt</c>). The page's JS is BLOCKED

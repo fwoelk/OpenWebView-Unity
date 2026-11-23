@@ -326,6 +326,7 @@ public class OpenWebViewBridge {
                         @Override public void onPageFinished(WebView view, String url) {
                             Log.i(TAG, "onPageFinished: " + url);
                             view.evaluateJavascript(FOCUS_HOOK_JS, null); // report editable-focus changes
+                            view.evaluateJavascript(HOVER_HOOK_JS, null); // report the hovered element's kind
                             view.evaluateJavascript(SELECT_SHIM_JS, null); // in-VR <select> (no native popup)
                             view.evaluateJavascript(FORCE_ZOOM_JS, null); // allow pinch-zoom on every page
                             view.evaluateJavascript(SELECT_RANGE_JS, null); // link-agnostic JS text selection
@@ -1223,10 +1224,24 @@ public class OpenWebViewBridge {
         requestFrame();
     }
 
-    // The pointer left the panel — clear :hover (mouse exited the view).
+    // The pointer left the panel — clear :hover (mouse exited the view) and the reported hover kind.
     public void pointerHoverExit(final float nx, final float ny) {
+        // Clear the page-side hover kind FIRST: dispatchHover silently drops the event when there's no
+        // input target or the point lands on the fullscreen bars, and Unity must never be left holding
+        // a stale kind (a stuck reticle / buzzing hand) just because the exit event went missing.
+        clearHoverKind();
         dispatchHover(MotionEvent.ACTION_HOVER_EXIT, nx, ny);
         requestFrame();
+    }
+
+    // Ask the hover hook to report None, cancelling any report queued for the next animation frame.
+    private void clearHoverKind() {
+        runOnUi(new Runnable() {
+            @Override public void run() {
+                if (webView != null)
+                    webView.evaluateJavascript("window.__owvHoverClear&&window.__owvHoverClear()", null);
+            }
+        });
     }
 
     public void scrollBy(final float dx, final float dy) {
@@ -1550,6 +1565,11 @@ public class OpenWebViewBridge {
         public void onFocusChanged(boolean focused) {
             sendUnity("OnInputFocusChangedInternal", focused ? "1" : "0");
         }
+        @JavascriptInterface
+        public void onHoverChanged(String kind, String url) {
+            sendUnity("OnHoverChangedInternal",
+                    (kind == null ? "None" : kind) + String.valueOf(SEP) + (url == null ? "" : url));
+        }
     }
 
     // Installed after each page load: reports when an editable element gains/loses focus, so the
@@ -1562,6 +1582,67 @@ public class OpenWebViewBridge {
         "return false;}" +
         "document.addEventListener('focusin',function(e){if(ed(e.target))OpenWebViewNative.onFocusChanged(true);},true);" +
         "document.addEventListener('focusout',function(e){if(ed(e.target))OpenWebViewNative.onFocusChanged(false);},true);})();";
+
+    // Installed after each page load: reports the KIND of element under the pointer, so XR code can
+    // drive haptics, reticle shape and link previews. Fully event-driven (mouseover/mouseout) — no
+    // per-frame polling and no DOM mutation, so it never forces a repaint on hover.
+    //
+    // Classification is tiered: (1) semantic — element or ARIA role; (2) attributes (onclick, tabindex,
+    // draggable, aria-haspopup); (3) a pointer cursor as a LAST RESORT, with html/body never supplying
+    // it. A link is reported with its resolved absolute href. `disabled`/`aria-disabled` yields None,
+    // so dead controls don't buzz. Reports are coalesced to one per animation frame and sent only when
+    // (kind, url) actually changes. __owvHoverClear() lets the native side force None on exit.
+    private static final String HOVER_HOOK_JS =
+        "(function(){if(window.__owvHover)return;window.__owvHover=1;" +
+        "var lastK='',lastU='',pending=null,raf=0;" +
+        "function has(t,a){return !!(t.hasAttribute&&t.hasAttribute(a));}" +
+        "function role(t){var r=t.getAttribute&&t.getAttribute('role');return r?r.toLowerCase():'';}" +
+        // An INPUT is editable only for text-like types; checkbox/radio/range/etc. are controls.
+        "function textInput(t){var ty=(t.type||'text').toLowerCase();" +
+        "return ['button','submit','reset','checkbox','radio','file','range','color','image','hidden'," +
+        "'date','time','datetime-local','month','week'].indexOf(ty)<0;}" +
+        "function editable(t){var n=t.tagName;if(n==='TEXTAREA')return true;" +
+        "if(t.isContentEditable)return true;if(n==='INPUT')return textInput(t);" +
+        "var r=role(t);return r==='textbox'||r==='searchbox'||r==='combobox';}" +
+        "function frame(t){var n=t.tagName;return n==='IFRAME'||n==='FRAME'||n==='OBJECT'||n==='EMBED';}" +
+        "var CROLES=['button','link','tab','menuitem','checkbox','radio','option','switch'];" +
+        "function control(t){var n=t.tagName;if(n==='BUTTON'||n==='SELECT'||n==='SUMMARY')return true;" +
+        "if(n==='LABEL'&&has(t,'for'))return true;if(n==='VIDEO'&&has(t,'controls'))return true;" +
+        "if(n==='INPUT')return !textInput(t);return CROLES.indexOf(role(t))>=0;}" +
+        "function attrControl(t){return has(t,'onclick')||has(t,'tabindex')||has(t,'draggable')||has(t,'aria-haspopup');}" +
+        "function dead(t){return t.disabled===true||(t.getAttribute&&t.getAttribute('aria-disabled')==='true');}" +
+        // `cursor` inherits, so a pointer cursor on body/html would make EVERY descendant look like a
+        // control. When the page does that the tier can't tell an element from decoration — so drop the
+        // tier entirely rather than guess.
+        "function cursorTier(){try{return getComputedStyle(document.body).cursor!=='pointer'&&" +
+        "getComputedStyle(document.documentElement).cursor!=='pointer';}catch(e){return false;}}" +
+        // Walk up from the target: nearest semantic wins; a pointer cursor is only consulted when nothing
+        // semantic or attribute-based was found anywhere in the chain (so a Link inside a div that merely
+        // has a click handler still reports as Link).
+        "function classify(t){if(!t||t.nodeType!==1)return null;var n=t,sem=null,cand=null,cur=null;" +
+        "while(n&&n.nodeType===1&&n.tagName!=='HTML'){" +
+        "if(dead(n))return {k:'None',u:''};" +
+        "if(n.tagName==='A'&&has(n,'href')){if(!sem)sem={k:'Link',u:n.href||''};}" +
+        "else if(editable(n)){if(!sem)sem={k:'Editable',u:''};}" +
+        "else if(frame(n)){if(!sem)sem={k:'Frame',u:''};}" +
+        "else if(control(n)){if(!sem)sem={k:'Control',u:''};}" +
+        "else if(!cand&&attrControl(n))cand={k:'Control',u:''};" +
+        "if(!sem&&!cand&&!cur&&n.tagName!=='BODY'){try{if(getComputedStyle(n).cursor==='pointer')cur={k:'Control',u:''};}catch(e){}}" +
+        "n=n.parentElement;}" +
+        "if(sem)return sem;if(cand)return cand;if(cur&&cursorTier())return cur;return {k:'None',u:''};}" +
+        "function send(k,u){if(k===lastK&&u===lastU)return;lastK=k;lastU=u;" +
+        "try{OpenWebViewNative.onHoverChanged(k,u||'');}catch(e){}}" +
+        "function flush(){raf=0;if(pending){var p=pending;pending=null;send(p.k,p.u);}}" +
+        "function queue(k,u){pending={k:k,u:u};if(!raf)raf=requestAnimationFrame(flush);}" +
+        "document.addEventListener('mouseover',function(e){var c=classify(e.target);if(c)queue(c.k,c.u);},true);" +
+        // A null relatedTarget means the pointer left the document — into an iframe, a native subview, or
+        // out of the view entirely. Re-hit-test at the exit coordinates instead of assuming "nothing", so
+        // crossing into an embedded frame still reports Frame.
+        "document.addEventListener('mouseout',function(e){if(e.relatedTarget)return;var c=null;" +
+        "try{var el=document.elementFromPoint(e.clientX,e.clientY);if(el)c=classify(el);}catch(err){}" +
+        "if(c)queue(c.k,c.u);else{pending=null;queue('None','');}},true);" +
+        "window.__owvHoverClear=function(){pending=null;send('None','');};" +
+        "})();";
 
     // Link-agnostic text selection driven entirely in JS (no synthetic touch — so dragging across a
     // hyperlink selects its text instead of the <a> swallowing the gesture). __owvSelect(nx0,ny0,nx1,ny1)

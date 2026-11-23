@@ -36,6 +36,9 @@ namespace OpenWebViewKit
         void OnInputFocusChangedInternal(string focused) { if (Owner) Owner.HandleInputFocus(focused); }
 
         // ReSharper disable once UnusedMember.Local
+        void OnHoverChangedInternal(string payload) { if (Owner) Owner.HandleHoverChanged(payload); }
+
+        // ReSharper disable once UnusedMember.Local
         void OnTitleChangedInternal(string title) { if (Owner) Owner.HandleTitleChanged(title); }
 
         // ReSharper disable once UnusedMember.Local

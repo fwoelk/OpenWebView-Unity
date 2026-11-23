@@ -19,6 +19,8 @@ scroll, type, run JavaScript, and read selected text. Capture is **Vulkan-safe**
 - JavaScript bridge: `ExecuteJavaScript(js, cb)` and page → app messaging (`OnMessage`).
 - Serve local content in-process: `RegisterCustomResource(urlSubstring, mime, content)` (string or bytes).
 - Text-extraction helpers: `GetSelectedText`, `GetWordAt`, `OnTextSelected`.
+- Pointer hover classification: `OnHoverChanged` reports whether the ray is over a link (with its href),
+  a control, an editable field, or an embedded frame — for haptics, reticle shape and link previews.
 - Rich navigation + lifecycle events: page start/finish, load errors, URL/title/favicon/progress,
   new-window and download requests, JS dialogs, SSL/HTTP-auth, find-in-page, scroll, zoom.
 - Per-instance settings: user agent, text/page zoom, URL block-list, media-autoplay policy.

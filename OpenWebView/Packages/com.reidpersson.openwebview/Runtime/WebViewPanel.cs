@@ -58,6 +58,8 @@ namespace OpenWebViewKit
         bool _dragging;
         Vector2 _lastHoverUv = new Vector2(-1f, -1f);
         const float HoverEpsilon = 0.0015f; // min UV move before re-sending a hover (avoids idle spam)
+        const float HoverRefreshDelay = 0.15f; // settle time before re-hit-testing hover after the page moves
+        float _hoverRefreshAt; // unscaled time of the pending refresh; <= 0 when none is scheduled
         Vector2 _smoothUv;
         bool _haveSmooth;
         bool _scrolling; // a touch-scroll gesture is in progress (ScrollTouch..ScrollTouchEnd)
@@ -77,6 +79,23 @@ namespace OpenWebViewKit
             EnsureRefs();
         }
 
+        void OnEnable()
+        {
+            EnsureRefs();
+            if (_webView == null) return;
+            _webView.OnScrollChanged += OnPageMoved;
+            _webView.OnZoomChanged += OnZoomChanged;
+            _webView.OnPageLoaded += OnPageLoaded;
+        }
+
+        void OnDisable()
+        {
+            if (_webView == null) return;
+            _webView.OnScrollChanged -= OnPageMoved;
+            _webView.OnZoomChanged -= OnZoomChanged;
+            _webView.OnPageLoaded -= OnPageLoaded;
+        }
+
         // Lazily (re)acquire runtime refs. Awake does not re-run after a domain reload (e.g. a
         // recompile while in Play mode), which nulls non-serialized fields like _mpb — so guard here.
         void EnsureRefs()
@@ -89,6 +108,7 @@ namespace OpenWebViewKit
 
         void LateUpdate()
         {
+            RefreshHoverIfDue();
             // Keep the displayed texture pointed at the (possibly reallocated) live texture.
             if (_webView == null || _webView.Texture == null) return;
             EnsureRefs();
@@ -248,6 +268,29 @@ namespace OpenWebViewKit
         {
             if (_webView != null && _haveLastUv) _webView.PointerUp(_lastUv);
             _wasPressed = false;
+        }
+
+        // Content moved under a stationary pointer, so no mouseover/mouseout will fire and the reported
+        // hover kind would go stale. Re-hit-test once movement settles: a fling reports scroll at the
+        // capture rate, so each event just pushes the deadline out instead of flooding the page.
+        void OnPageMoved(int scrollY, int maxScrollY) { QueueHoverRefresh(); }
+
+        void OnZoomChanged(float factor) { QueueHoverRefresh(); }
+
+        void OnPageLoaded() { QueueHoverRefresh(); }
+
+        void QueueHoverRefresh()
+        {
+            _hoverRefreshAt = Time.unscaledTime + HoverRefreshDelay;
+        }
+
+        void RefreshHoverIfDue()
+        {
+            if (_hoverRefreshAt <= 0f || Time.unscaledTime < _hoverRefreshAt) return;
+            _hoverRefreshAt = 0f;
+            // Hover is only sent unpressed; the pointer must still be on the panel.
+            if (_webView == null || _lastHoverUv.x < 0f || _wasPressed) return;
+            _webView.Hover(_lastHoverUv); // deliberately unthrottled: bypasses ProcessPoint's UV epsilon
         }
 
         static class ShaderIds
