@@ -99,7 +99,9 @@ namespace OpenWebViewKit
         /// reticle shape, and link previews. For a <see cref="WebHoverKind.Link"/> the string arg is the
         /// resolved absolute href; otherwise it is empty. <see cref="WebHoverKind.None"/> means the pointer
         /// is over plain content or has left the panel. Also cached in <see cref="HoveredKind"/>/
-        /// <see cref="HoveredLinkUrl"/>. Android only — never fires in the Editor or on other platforms.
+        /// <see cref="HoveredLinkUrl"/>. Raised with <see cref="WebHoverKind.None"/> when a navigation
+        /// starts too, since the new document invalidates the previous classification. Android only —
+        /// never fires in the Editor or on other platforms.
         /// </summary>
         public event Action<WebHoverKind, string> OnHoverChanged;
 

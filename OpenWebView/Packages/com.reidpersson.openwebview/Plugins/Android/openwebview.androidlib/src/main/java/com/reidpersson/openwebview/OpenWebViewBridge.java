@@ -1635,12 +1635,11 @@ public class OpenWebViewBridge {
         "function flush(){raf=0;if(pending){var p=pending;pending=null;send(p.k,p.u);}}" +
         "function queue(k,u){pending={k:k,u:u};if(!raf)raf=requestAnimationFrame(flush);}" +
         "document.addEventListener('mouseover',function(e){var c=classify(e.target);if(c)queue(c.k,c.u);},true);" +
-        // A null relatedTarget means the pointer left the document — into an iframe, a native subview, or
-        // out of the view entirely. Re-hit-test at the exit coordinates instead of assuming "nothing", so
-        // crossing into an embedded frame still reports Frame.
-        "document.addEventListener('mouseout',function(e){if(e.relatedTarget)return;var c=null;" +
-        "try{var el=document.elementFromPoint(e.clientX,e.clientY);if(el)c=classify(el);}catch(err){}" +
-        "if(c)queue(c.k,c.u);else{pending=null;queue('None','');}},true);" +
+        // Only a null relatedTarget is an exit: every in-document move (including crossing into an iframe
+        // element) is followed by a mouseover that carries the new target. Never re-hit-test here — the
+        // native exit dispatch happens at the last in-panel point, so probing it would report the element
+        // the pointer just left and undo the clear that preceded it.
+        "document.addEventListener('mouseout',function(e){if(!e.relatedTarget){pending=null;queue('None','');}},true);" +
         "window.__owvHoverClear=function(){pending=null;send('None','');};" +
         "})();";
 

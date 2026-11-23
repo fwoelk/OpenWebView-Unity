@@ -288,8 +288,10 @@ namespace OpenWebViewKit
         {
             if (_hoverRefreshAt <= 0f || Time.unscaledTime < _hoverRefreshAt) return;
             _hoverRefreshAt = 0f;
-            // Hover is only sent unpressed; the pointer must still be on the panel.
-            if (_webView == null || _lastHoverUv.x < 0f || _wasPressed) return;
+            if (_webView == null || _lastHoverUv.x < 0f) return;
+            // Hover is only dispatched unpressed, so try again once the gesture ends instead of dropping
+            // the refresh — a drag-scroll that stops while the trigger is held must still re-hit-test.
+            if (_wasPressed) { QueueHoverRefresh(); return; }
             _webView.Hover(_lastHoverUv); // deliberately unthrottled: bypasses ProcessPoint's UV epsilon
         }
 
