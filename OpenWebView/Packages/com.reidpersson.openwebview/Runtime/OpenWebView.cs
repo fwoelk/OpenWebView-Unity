@@ -778,7 +778,7 @@ namespace OpenWebViewKit
             {
                 case "Link": kind = WebHoverKind.Link; break;
                 case "Control": kind = WebHoverKind.Control; break;
-                case "Editable": kind = WebHoverKind.Editable; break;
+                case "Editable": kind = WebHoverKind.EditableField; break;
                 case "Frame": kind = WebHoverKind.Frame; break;
                 default: kind = WebHoverKind.None; break;
             }
@@ -1181,7 +1181,7 @@ namespace OpenWebViewKit
         /// <summary>An element that acts in place when activated (button, select, checkbox, menu item, …).</summary>
         Control,
         /// <summary>An element that accepts text entry (textarea, contenteditable, text-like input).</summary>
-        Editable,
+        EditableField,
         /// <summary>An embedded document (e.g. a cross-origin iframe): interactive, contents not classified.</summary>
         Frame
     }

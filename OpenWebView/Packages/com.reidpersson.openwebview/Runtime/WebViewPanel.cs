@@ -83,7 +83,7 @@ namespace OpenWebViewKit
         {
             EnsureRefs();
             if (_webView == null) return;
-            _webView.OnScrollChanged += OnPageMoved;
+            _webView.OnScrollChanged += OnPageScrolled;
             _webView.OnZoomChanged += OnZoomChanged;
             _webView.OnPageLoaded += OnPageLoaded;
         }
@@ -91,7 +91,7 @@ namespace OpenWebViewKit
         void OnDisable()
         {
             if (_webView == null) return;
-            _webView.OnScrollChanged -= OnPageMoved;
+            _webView.OnScrollChanged -= OnPageScrolled;
             _webView.OnZoomChanged -= OnZoomChanged;
             _webView.OnPageLoaded -= OnPageLoaded;
         }
@@ -273,7 +273,7 @@ namespace OpenWebViewKit
         // Content moved under a stationary pointer, so no mouseover/mouseout will fire and the reported
         // hover kind would go stale. Re-hit-test once movement settles: a fling reports scroll at the
         // capture rate, so each event just pushes the deadline out instead of flooding the page.
-        void OnPageMoved(int scrollY, int maxScrollY) { QueueHoverRefresh(); }
+        void OnPageScrolled(int scrollY, int maxScrollY) { QueueHoverRefresh(); }
 
         void OnZoomChanged(float factor) { QueueHoverRefresh(); }
 
