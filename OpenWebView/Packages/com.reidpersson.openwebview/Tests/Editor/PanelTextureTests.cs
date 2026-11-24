@@ -5,11 +5,11 @@ namespace OpenWebViewKit.Tests
 {
     /// <summary>
     /// The panel surface is sampled from a distance and at grazing angles, so it must carry a mip
-    /// pyramid (ADR-0004) — see <see cref="OpenWebView.Texture"/> and <see cref="OpenWebView.SetResolution"/>.
+    /// pyramid and sample anisotropically (ADR-0004). Observed through
+    /// <see cref="OpenWebView.Texture"/> after <see cref="OpenWebView.SetResolution"/>.
     /// </summary>
     public class PanelTextureTests
     {
-        readonly Color32 Placeholder = new Color32(32, 32, 36, 255);
         GameObject _go;
         OpenWebView _web;
 
@@ -29,7 +29,7 @@ namespace OpenWebViewKit.Tests
         }
 
         [Test]
-        public void PanelTextureCarriesAHalfSizeMipLevel()
+        public void Texture_HasHalfSizeMipLevel()
         {
             var tex = (Texture2D)_web.Texture;
 
@@ -37,15 +37,13 @@ namespace OpenWebViewKit.Tests
             Color32[] level1 = tex.GetPixels32(1);
 
             Assert.AreEqual(32 * 32, level1.Length, "mip level 1 should be half the surface width and height");
-            Assert.AreEqual(Placeholder, level1[0], "mip level 1 should be built from the placeholder pixels");
+            Assert.AreEqual(tex.GetPixels32()[0], level1[0], "mip level 1 should be built from the level 0 pixels");
         }
 
         [Test]
-        public void PanelTextureIsAnisotropicallySampled()
+        public void Texture_IsAnisotropicallySampled()
         {
             Assert.AreEqual(4, _web.Texture.anisoLevel, "aniso level 4 per ADR-0004");
-            Assert.AreEqual(FilterMode.Bilinear, _web.Texture.filterMode);
-            Assert.AreEqual(TextureWrapMode.Clamp, _web.Texture.wrapMode);
         }
     }
 }

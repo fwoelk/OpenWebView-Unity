@@ -21,6 +21,10 @@ namespace OpenWebViewKit
     public class OpenWebView : MonoBehaviour
     {
         const string BridgeClass = "com.reidpersson.openwebview.OpenWebViewBridge";
+        // Anisotropic sampling level for the mipmapped panel surface (ADR-0004). 4 rather than 9: the
+        // panel is usually near head-on, and max-level anisotropic sampling costs real bandwidth on a
+        // tiled mobile GPU for a case that is not the default viewing geometry.
+        const int PanelAnisoLevel = 4;
 
         [Header("Page surface")]
         [Tooltip("WebView render resolution in device pixels (also the texture size). Higher = sharper " +
@@ -35,9 +39,9 @@ namespace OpenWebViewKit
         [Tooltip("Build a mip pyramid for the page texture and sample it anisotropically (level 4), so the " +
                  "page stays sharp when the panel is small on screen or viewed at a grazing angle. " +
                  "Tier A only: the Tier B GPU path displays a captured hardware buffer, which has no mip " +
-                 "levels (ADR-0004). Takes effect on the next SetResolution or re-enable. Turning this off " +
+                 "levels (ADR-0004). Takes effect on the next resize or re-enable. Turning this off " +
                  "saves the per-frame CPU mip rebuild but reintroduces minification aliasing.")]
-        [SerializeField] bool _mipmaps = true;
+        [SerializeField] bool _useMipmaps = true;
         [Tooltip("Virtual-display density in dpi. Sets devicePixelRatio (= dpi/160) and the page's CSS " +
                  "layout width (= renderWidth * 160 / dpi). Default 250 => dpr 1.5625 and ~819 CSS px at " +
                  "1280 (a comfortable reading width, mildly supersampled for sharpness without too much " +
@@ -1017,19 +1021,19 @@ namespace OpenWebViewKit
         void CreatePlaceholderTexture()
         {
             if (_texture != null) Destroy(_texture);
-            _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, _mipmaps)
+            _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, _useMipmaps)
             {
                 name = "OpenWebView_" + UniqueId(),
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
                 // Aniso is inert without a mip chain, so it rides on the same switch.
-                anisoLevel = _mipmaps ? 4 : 1
+                anisoLevel = _useMipmaps ? PanelAnisoLevel : 1
             };
             // Fill with opaque dark grey so the panel is visible before the first frame arrives.
             var fill = _texture.GetRawTextureData<Color32>();
             var placeholder = new Color32(32, 32, 36, 255);
             for (int i = 0; i < fill.Length; i++) fill[i] = placeholder;
-            _texture.Apply(_mipmaps, false);
+            _texture.Apply(_useMipmaps, false);
         }
 
         void CreateNativeBridge()
@@ -1153,7 +1157,7 @@ namespace OpenWebViewKit
             _texture.LoadRawTextureData(addr, _frameBytes);
             // Rebuild the pyramid from the new pixels; every captured frame changes the page, so mips
             // go stale immediately (ADR-0004).
-            _texture.Apply(_mipmaps, false);
+            _texture.Apply(_useMipmaps, false);
 #endif
         }
 

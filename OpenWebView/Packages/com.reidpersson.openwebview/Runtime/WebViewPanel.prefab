@@ -125,7 +125,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _width: 1280
   _height: 1280
-  _mipmaps: 1
+  _useMipmaps: 1
   _webViewDpi: 250
   _initialUrl: https://www.wikipedia.org/
   _useGpuCompositing: 1

@@ -5,11 +5,11 @@ grazing angle. The first instinct — copy the fix from a sibling project (the p
 #193): render at full resolution with 4× MSAA and mipmapped UI textures — does not transfer. Our page
 never goes through the Unity camera as geometry: it is a `Bitmap` that Skia rasterised into an
 off-screen `VirtualDisplay`, so there is no render target to multisample, and camera MSAA would only
-affect the quad's silhouette, never the glyphs inside it. Two of the three levers are real; the third
+affect the panel's silhouette, never the glyphs inside it. Two of the three levers are real; the third
 is not.
 
 Of those two, resolution is already right. Quest 3 resolves ~18.8 px per degree horizontally and
-~23 vertically per eye, and the 1 m `WebViewPanel` quad seen from 1 m subtends ~53°, so 1280² is
+~23 vertically per eye, and a 1 m `WebViewPanel` seen from 1 m subtends ~53°, so 1280² is
 already ~1.28× horizontal and ~1.05× vertical parity — raising it would buy nothing at the default
 viewing geometry and cost software draw and upload bandwidth. What was missing is **minification
 filtering**: the texture had no mip chain and `anisoLevel = 1`, so the GPU point-sampled a 1280²
