@@ -12,6 +12,10 @@ Always open merge requests with `glab` on GitLab — branch, push, `glab mr crea
 
 Do all work on a feature branch in a git worktree **outside** the main checkout (`../OpenWebView-Unity-worktrees/<slug>`); never edit in the main worktree. See `docs/agents/issue-tracker.md`.
 
+### Checks
+
+EditMode tests: `scripts/run-editmode-tests.sh` — headless, exits non-zero. See README → Testing.
+
 ### Triage labels
 
 The five canonical triage roles map 1:1 to default GitLab label strings. See `docs/agents/triage-labels.md`.
