@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Pre-commit guardrails. Install once per clone with:
+#
+#   git config core.hooksPath .githooks
+#
+# Bypass the (slow) test run with SKIP_EDITMODE_TESTS=1 when committing docs or a WIP.
+set -uo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root" || exit 1
+
+staged="$(git diff --cached --name-only --diff-filter=d)"
+fail=0
+
+# ── 1. XR preloaded assets ────────────────────────────────────────────────────
+# Unity's XR Management build processor deletes these from PlayerSettings on every
+# build (XRGeneralBuildProcessor.OnPreprocessBuild / OnPostprocessBuild both call
+# CleanOldSettings). Any commit made after a build therefore strips them and ships a
+# player that never initialises XR. Catch it here, where it is cheap.
+if grep -qx "OpenWebView/ProjectSettings/ProjectSettings.asset" <<<"$staged"; then
+  for guid in 5ff8a93302037c14c8c94ef4cca49a44 f1be76924388ef743a499e2894d87e37; do
+    if ! git show :OpenWebView/ProjectSettings/ProjectSettings.asset | grep -q "$guid"; then
+      echo "pre-commit: ProjectSettings.asset lost the XR preloaded asset $guid." >&2
+      echo "            A build stripped it; restore it with:" >&2
+      echo "              git checkout -- OpenWebView/ProjectSettings/ProjectSettings.asset" >&2
+      fail=1
+    fi
+  done
+fi
+
+# ── 2. EditMode tests ─────────────────────────────────────────────────────────
+if grep -Eq '\.(cs|prefab|asmdef)$' <<<"$staged"; then
+  if [[ "${SKIP_EDITMODE_TESTS:-0}" == "1" ]]; then
+    echo "pre-commit: skipping EditMode tests (SKIP_EDITMODE_TESTS=1)"
+  else
+    echo "pre-commit: running EditMode tests — SKIP_EDITMODE_TESTS=1 bypasses (a few minutes)"
+    if ! scripts/run-editmode-tests.sh; then
+      echo "pre-commit: EditMode tests failed." >&2
+      fail=1
+    fi
+  fi
+fi
+
+exit "$fail"

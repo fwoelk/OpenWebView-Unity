@@ -28,6 +28,11 @@ namespace OpenWebViewKit
         // tiled mobile GPU for a case that is not the default viewing geometry.
         const int PanelAnisoLevel = 4;
 
+        // The shipped capture tier. WebViewPanel.prefab serializes the same value and PanelTierTests
+        // keeps the two in step; before that, the field defaulted to false while the prefab said true,
+        // so "the default" had three different answers depending on how the component was created.
+        internal const bool DefaultUseGpuCompositing = true;
+
         [Header("Page surface")]
         [Tooltip("WebView render resolution in device pixels (also the texture size). Higher = sharper " +
                  "in the headset, but more CPU for the software draw and more upload bandwidth per frame. " +
@@ -63,7 +68,7 @@ namespace OpenWebViewKit
                  "software copy. Falls back automatically to the Tier A software path on unsupported " +
                  "devices. OFF = Tier A (software capture).")]
         [FormerlySerializedAs("_hostOnActivity")]
-        [SerializeField] bool _useGpuCompositing = false;
+        [SerializeField] bool _useGpuCompositing = DefaultUseGpuCompositing;
 
         [Header("Capture")]
         [Tooltip("Target capture rate on the Android side (frames per second).")]

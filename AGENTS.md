@@ -16,6 +16,14 @@ Do all work on a feature branch in a git worktree **outside** the main checkout 
 
 EditMode tests: `scripts/run-editmode-tests.sh` — headless, exits non-zero. See README → Testing.
 
+Install the pre-commit guardrail once per clone: `git config core.hooksPath .githooks`. It runs those
+tests when code is staged and blocks a commit that drops the XR preloaded assets. `SKIP_EDITMODE_TESTS=1`
+bypasses the test run.
+
+### Coding standards
+
+Reviewers read `CODING_STANDARDS.md`. Consumers' domain vocabulary is `GLOSSARY.md`.
+
 ### Triage labels
 
 The five canonical triage roles map 1:1 to default GitLab label strings. See `docs/agents/triage-labels.md`.
