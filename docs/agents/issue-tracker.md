@@ -14,6 +14,22 @@ Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://g
 
 Infer the repo from `git remote -v`; `glab` does this automatically when run inside a clone.
 
+## Merge requests (required)
+
+**Every change lands through a merge request opened with `glab`.** Never commit feature work straight to `main`.
+
+```bash
+git switch -c <type>/<slug>
+git commit …
+git push -u origin <branch>
+glab mr create --title "…" --description "…" --target-branch main
+```
+
+- Write the MR body with the `/pr` skill's template (Summary, Evidence, Merge Danger).
+- Reference the issue in the description (`Closes #<n>`) so GitLab links and closes it on merge.
+- Review and merge the MR in GitLab; do not merge locally and push `main` afterwards.
+
+
 ## Merge requests as a triage surface
 
 **MRs as a request surface: no.** _(Set to `yes` if this repo treats external merge requests as feature requests; `/triage` reads this flag.)_

@@ -4,6 +4,10 @@
 
 Issues live in GitLab Issues on `gitlab.iue.haw-kiel.de/ai/openwebview-unity`, driven by the `glab` CLI. See `docs/agents/issue-tracker.md`.
 
+### Merge requests
+
+Always open merge requests with `glab` on GitLab — branch, push, `glab mr create`. Never push feature work straight to `main`. See `docs/agents/issue-tracker.md`.
+
 ### Triage labels
 
 The five canonical triage roles map 1:1 to default GitLab label strings. See `docs/agents/triage-labels.md`.
