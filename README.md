@@ -75,10 +75,16 @@ Tier A capture: an Android `WebView` lives in a `Presentation` on a `VirtualDisp
 `Texture2D` (`LoadRawTextureData`). No GPU `Surface` / GL interop, which is what makes it safe under
 Vulkan on Quest. Trade-off: no hardware-accelerated video or WebGL (expected for this approach).
 
+The captured texture carries a mip pyramid and anisotropic filtering (level 4), rebuilt on every
+captured frame, so small or steeply-angled panels stay sharp instead of shimmering. That applies to
+Tier A only — the Tier B GPU path displays a captured hardware buffer, which has no mip levels. See
+[ADR-0004](docs/adr/0004-panel-texture-is-mipmapped.md).
+
 ## Testing
 
 The package's EditMode tests cover the pure logic: hover payload parsing (kind string → `WebHoverKind`,
-separator handling, malformed payloads) and hover-state change suppression. They need no headset and
+separator handling, malformed payloads), hover-state change suppression, and the panel texture's mip
+chain and anisotropic filtering. They need no headset and
 no device — run them headlessly:
 
 ```
