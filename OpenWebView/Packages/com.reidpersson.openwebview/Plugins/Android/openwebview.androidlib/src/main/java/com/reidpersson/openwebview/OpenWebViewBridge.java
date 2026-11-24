@@ -1635,11 +1635,15 @@ public class OpenWebViewBridge {
         "function flush(){raf=0;if(pending){var p=pending;pending=null;send(p.k,p.u);}}" +
         "function queue(k,u){pending={k:k,u:u};if(!raf)raf=requestAnimationFrame(flush);}" +
         "document.addEventListener('mouseover',function(e){var c=classify(e.target);if(c)queue(c.k,c.u);},true);" +
-        // Only a null relatedTarget is an exit: every in-document move (including crossing into an iframe
-        // element) is followed by a mouseover that carries the new target. Never re-hit-test here — the
-        // native exit dispatch happens at the last in-panel point, so probing it would report the element
-        // the pointer just left and undo the clear that preceded it.
-        "document.addEventListener('mouseout',function(e){if(!e.relatedTarget){pending=null;queue('None','');}},true);" +
+        // Chromium emits a null-relatedTarget mouseout on our own synthetic hover re-dispatches, at a point
+        // still inside the viewport — treating that as an exit causes a Link/None flicker one frame apart
+        // (and a double haptic). Panel exits are already cleared natively via __owvHoverClear, so only a
+        // point genuinely outside the viewport counts here.
+        "function outside(e){var w=window.innerWidth||document.documentElement.clientWidth," +
+        "h=window.innerHeight||document.documentElement.clientHeight;" +
+        "return e.clientX<0||e.clientY<0||e.clientX>=w||e.clientY>=h;}" +
+        "document.addEventListener('mouseout',function(e){if(e.relatedTarget||!outside(e))return;" +
+        "pending=null;queue('None','');},true);" +
         "window.__owvHoverClear=function(){pending=null;send('None','');};" +
         "})();";
 
