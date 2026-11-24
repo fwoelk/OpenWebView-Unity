@@ -106,10 +106,10 @@ namespace OpenWebViewKit
         public event Action<WebHoverKind, string> OnHoverChanged;
 
         /// <summary>Kind of element currently under the pointer; None when the pointer left the panel.</summary>
-        public WebHoverKind HoveredKind { get; private set; } = WebHoverKind.None;
+        public WebHoverKind HoveredKind => _hover.Kind;
 
         /// <summary>Absolute href of the hovered link, or empty when the hovered element isn't a link.</summary>
-        public string HoveredLinkUrl { get; private set; } = "";
+        public string HoveredLinkUrl => _hover.Url;
 
         /// <summary>Raised when the page title changes (Android <c>onReceivedTitle</c>). Also cached in <see cref="Title"/>.</summary>
         public event Action<string> OnTitleChanged;
@@ -271,9 +271,10 @@ namespace OpenWebViewKit
         readonly Dictionary<int, Action<string>> _jsCallbacks = new Dictionary<int, Action<string>>();
         int _nextJsId;
         bool _pointerIsDown;
+        readonly HoverState _hover = new HoverState();
 
-        // Separator between request id and value in the OnJsResult payload (UnitySendMessage carries one string).
-        const char PayloadSeparator = '\u0001';
+        // Separator between fields of a native payload (UnitySendMessage carries one string).
+        internal const char PayloadSeparator = '\u0001';
 
         void Awake()
         {
@@ -772,31 +773,15 @@ namespace OpenWebViewKit
         internal void HandleHoverChanged(string payload)
         {
             // Payload: kind SEP url (url only meaningful for Link).
-            int sep = payload.IndexOf(PayloadSeparator);
-            string name = sep < 0 ? payload : payload.Substring(0, sep);
-            string url = sep < 0 ? "" : payload.Substring(sep + 1);
-            WebHoverKind kind;
-            switch (name)
-            {
-                case "Link": kind = WebHoverKind.Link; break;
-                case "Control": kind = WebHoverKind.Control; break;
-                case "Editable": kind = WebHoverKind.EditableField; break;
-                case "Frame": kind = WebHoverKind.Frame; break;
-                default: kind = WebHoverKind.None; break;
-            }
-            SetHover(kind, kind == WebHoverKind.Link ? url : "");
+            WebHoverKind kind = HoverPayload.Parse(payload, out string url);
+            SetHover(kind, url);
         }
 
-        // Publish a hover state, raising the event only when it actually changed. The page side already
-        // coalesces and de-duplicates, but a fresh document starts with no memory of the old kind, so the
-        // guard also keeps a reload from re-raising an identical state.
+        // Publish a hover state, raising the event only when it actually changed.
         void SetHover(WebHoverKind kind, string url)
         {
-            url = url ?? "";
-            if (kind == HoveredKind && url == HoveredLinkUrl) return;
-            HoveredKind = kind;
-            HoveredLinkUrl = url;
-            OnHoverChanged?.Invoke(kind, url);
+            if (!_hover.Update(kind, url)) return;
+            OnHoverChanged?.Invoke(_hover.Kind, _hover.Url);
         }
 
         internal void HandleTitleChanged(string title)
