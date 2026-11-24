@@ -44,7 +44,12 @@ sampler read undefined memory. Getting mips there means blitting a chain nativel
 which is a render-graph change on the path that exists for `<video>`/WebGL, not for text.
 
 Consequences: Tier A panels are sharp at distance and at grazing angles; Tier B panels are not, and
-the inspector says so rather than silently doing nothing. Aniso sits at 4 rather than 9 because the
+the inspector says so rather than silently doing nothing. **Tier B stays the shipped default**
+(`DefaultUseGpuCompositing`): hardware `<video>` and WebGL matter more to the default experience than
+the shimmer that minification adds, and the eye-buffer fix that carries most of the perceived sharpness
+applies to both tiers. So the mip pyramid is a benefit for consumers who opt into Tier A, not a
+prerequisite for the default path to look acceptable — and `_useMipmaps` costs the Tier B user nothing,
+since that path never reaches the upload that builds it. Aniso sits at 4 rather than 9 because the
 panel is usually near head-on and max-level anisotropic sampling is real bandwidth on a tiled mobile
 GPU. Consumers sizing a panel for a different viewing distance should scale resolution with angular
 size (halving the distance doubles the pixels needed) rather than raising it unconditionally, and the
