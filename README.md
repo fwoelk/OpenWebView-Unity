@@ -75,6 +75,21 @@ Tier A capture: an Android `WebView` lives in a `Presentation` on a `VirtualDisp
 `Texture2D` (`LoadRawTextureData`). No GPU `Surface` / GL interop, which is what makes it safe under
 Vulkan on Quest. Trade-off: no hardware-accelerated video or WebGL (expected for this approach).
 
+## Testing
+
+The package's EditMode tests cover the pure logic: hover payload parsing (kind string → `WebHoverKind`,
+separator handling, malformed payloads) and hover-state change suppression. They need no headset and
+no device — run them headlessly:
+
+```
+scripts/run-editmode-tests.sh
+```
+
+Set `UNITY_PATH` if your editor isn't in the default Unity Hub location. The script uses the Unity
+version pinned in `OpenWebView/ProjectSettings/ProjectVersion.txt`, writes results to `TestResults/`,
+and exits non-zero on failure. Behaviour that only exists on-device (the page hook, frame coalescing,
+the guaranteed `None` on pointer exit) still needs the Quest checklist.
+
 ## License
 
 [MIT](LICENSE) © Reid Persson.

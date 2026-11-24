@@ -20,6 +20,10 @@ _Avoid_: hovered node, hover target, element under cursor
 The classification of a hovered element into one of Link, Control, Editable Field, Frame, or None.
 _Avoid_: element type, hover type, hit result
 
+**Hover State**:
+The currently reported hover, a (Hover Kind, url) pair held by the panel; a hover is only reported when it differs from this.
+_Avoid_: last hover, current hover, hover cache
+
 **Link**:
 A hovered element that navigates to another URL when activated.
 _Avoid_: anchor, hyperlink, a-tag
