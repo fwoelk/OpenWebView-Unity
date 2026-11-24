@@ -33,8 +33,10 @@ namespace OpenWebViewKit
                  "in the headset, but more CPU for the software draw and more upload bandwidth per frame. " +
                  "Scale it with the panel's angular size: Quest 3 resolves ~18.8 px per degree " +
                  "horizontally (~23 vertically), and a 1 m panel seen from 1 m subtends ~53°, so 1280 " +
-                 "already delivers ~1.28x the pixels per degree horizontally and ~1.05x vertically. A " +
-                 "panel at 2 m subtends ~28° and needs ~530 px horizontally (~645 vertically).")]
+                 "already delivers ~1.28x the pixels per degree horizontally and ~1.05x vertically at " +
+                 "render scale 1. The URP render scale multiplies those: this project renders at 1.5, " +
+                 "which wants ~1500 px for the same 1 m panel. A panel at 2 m subtends ~28° and needs " +
+                 "~530 px horizontally (~645 vertically) at render scale 1.")]
         [SerializeField] int _width = 1280;
         [Tooltip("WebView render height in device pixels.")]
         [SerializeField] int _height = 1280;

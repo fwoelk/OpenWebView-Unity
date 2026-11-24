@@ -8,12 +8,20 @@ off-screen `VirtualDisplay`, so there is no render target to multisample, and ca
 affect the panel's silhouette, never the glyphs inside it. Two of the three levers are real; the third
 is not.
 
-Of those two, resolution is already right. Quest 3 resolves ~18.8 px per degree horizontally and
-~23 vertically per eye, and a 1 m `WebViewPanel` seen from 1 m subtends ~53°, so 1280² is
-already ~1.28× horizontal and ~1.05× vertical parity — raising it would buy nothing at the default
-viewing geometry and cost software draw and upload bandwidth. What was missing is **minification
-filtering**: the texture had no mip chain and `anisoLevel = 1`, so the GPU point-sampled a 1280²
-image down to a few dozen screen pixels, producing the aliasing and shimmer the report describes.
+Of those two, the resolution question turned out to be about the *eye buffer*, not the texture. Quest 3
+resolves ~18.8 px per degree horizontally and ~23 vertically per eye, and a 1 m `WebViewPanel` seen
+from 1 m subtends ~53°, so 1280² is ~1.28× horizontal and ~1.05× vertical parity against the display.
+But `Mobile_RPAsset` rendered the eye buffer at `m_RenderScale: 0.8`, throwing a fifth of that away and
+bilinearly stretching it back — which softens every glyph on the panel no matter how good the texture
+is. Raising it to 1.5 (measured at 72/72 FPS on a Quest 3S with this scene) makes the eye buffer denser
+than the display instead: ~28 px per degree, so the near field now wants ~1500 px across a 1 m panel at
+1 m and the 1280 default is the undersampled side below about 1.35 m. That is a deliberate, separate
+lever — resolution scales the whole frame, so it costs 2.25× the pixels, not just panel bandwidth.
+
+What was missing *in the texture* is **minification filtering**: no mip chain and `anisoLevel = 1`, so
+the GPU point-sampled a 1280² image down to a few dozen screen pixels, producing the aliasing and
+shimmer the report describes. Mips do not substitute for texels the eye buffer can resolve, and a denser
+eye buffer does not substitute for mips once the panel does minify.
 
 So the panel surface now allocates `mipChain: true` and `anisoLevel = 4` whenever `_useMipmaps` is on
 (default), and `PumpFrame` rebuilds the pyramid with `Apply(updateMipmaps: true)` on every captured
