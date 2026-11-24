@@ -45,6 +45,11 @@ namespace OpenWebViewKit.Demo
         [Tooltip("Create a native Vulkan VkImage, clear it to a color, and show it on a quad via " +
                  "Texture2D.CreateExternalTexture — verifies the native-texture -> Unity path.")]
         [SerializeField] bool _runB1bTextureTest = false;
+
+        [Tooltip("On each load, synthesize one mouseover on a page link and log the hover plumbing " +
+                 "(hook installed? JS interface present? event received?) — proves the chain end to end " +
+                 "without pointing a controller at the panel.")]
+        [SerializeField] bool _hoverSelfTest = true;
         [SerializeField] Color _b1bColor = new Color(1f, 0.45f, 0f, 1f); // orange
 
         [Header("Multi-panel routing test")]
@@ -140,6 +145,7 @@ namespace OpenWebViewKit.Demo
                 {
                     _statusText = "Loaded";
                     LogPageGeometry();
+                    if (_hoverSelfTest) StartCoroutine(HoverSelfTest());
                 };
                 _web.OnError += err => { _statusText = "Error: " + err; Debug.Log("[OpenWebView Demo] OnError: " + err); };
                 _web.OnInputFocusChanged += f => { _inputFocused = f; _statusText = f ? "input focused" : "input blurred"; Debug.Log("[OpenWebView Demo] InputFocus: " + f); };
@@ -467,6 +473,22 @@ namespace OpenWebViewKit.Demo
             bool fwd = rh.isValid && rh.TryGetFeatureValue(UnityEngine.XR.CommonUsages.gripButton, out bool rg) && rg;
             if (fwd && !_fwdHeld && _web.CanGoForward) { _web.Forward(); Debug.Log("[OpenWebView Demo] Forward"); }
             _fwdHeld = fwd;
+        }
+
+        // Synthesize a mouseover on the first link after a load and report the whole hover chain. The
+        // hook listens on document in the capture phase, so an event dispatched on an element reaches
+        // it exactly as a real pointer move would — no controller or headset interaction needed.
+        IEnumerator HoverSelfTest()
+        {
+            yield return new WaitForSeconds(0.5f); // let onPageFinished finish injecting the hooks
+            if (_web == null) yield break;
+            _web.ExecuteJavaScript(
+                "var a=document.querySelector('a[href]');" +
+                "if(a)a.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));" +
+                "setTimeout(function(){window.__owvHoverClear&&window.__owvHoverClear();},1000);" +
+                "JSON.stringify({hook:!!window.__owvHover,clear:typeof window.__owvHoverClear," +
+                "iface:typeof OpenWebViewNative.onHoverChanged,link:!!a})",
+                v => Debug.Log("[OpenWebView Demo] Hover self-test: " + v));
         }
 
         // Pointer-hand haptic for the hover kind: distinct enough to tell Link / Control / Editable /
