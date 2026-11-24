@@ -4,7 +4,7 @@ Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://g
 
 ## Conventions
 
-- **Create an issue**: `glab issue create --title "..." --description "..."`. Use a heredoc for multi-line descriptions. Pass `--description -` to open an editor.
+- **Create an issue**: `glab issue create --title "..." --description "..."`. For a multi-line body, write it to a file and pass it as an argument: `--description "$(cat body.md)"`. Always pass the body directly — `--description -` and any editor prompt block forever without a TTY.
 - **Read an issue**: `glab issue view <number> --comments`. Use `-F json` for machine-readable output.
 - **List issues**: `glab issue list -O json` with appropriate `--label` filters.
 - **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
@@ -13,6 +13,11 @@ Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://g
 - **Merge requests**: GitLab calls PRs "merge requests". Use `glab mr create`, `glab mr view`, `glab mr note`, etc., the same shape as `gh pr ...` with `mr` in place of `pr` and `note`/`--message` in place of `comment`/`--body`.
 
 Infer the repo from `git remote -v`; `glab` does this automatically when run inside a clone.
+
+## When `glab` is slow or silent
+
+- **~5–6 s per call** (everything else against the same host is ~1 s) is a TLS path problem, not auth, DNS or the token. Go ≥1.24 leads the ClientHello with the post-quantum `X25519MLKEM768` key share, and the proxy in front of GitLab stalls the larger ClientHello for ~4 s. Prefix `GODEBUG=tlsmlkem=0` to skip it.
+- **No output for minutes** means hung, not slow. Check for a prompt or a `-` stdin argument, kill it, and re-run with the input passed as an argument.
 
 ## Merge requests & worktrees (required)
 
@@ -32,7 +37,7 @@ glab mr create --title "…" --description "…" --target-branch main
 - Reference the issue in the description (`Closes #<n>`) so GitLab links and closes it on merge.
 - Review and merge in GitLab; do not merge locally and push `main` afterwards.
 - Remove a worktree once its MR has merged: `git worktree remove ../OpenWebView-Unity-worktrees/<slug>`.
-- A worktree has no `Library/`, so it cannot build until Unity opens it. Doc-only and review work needs nothing more.
+- A worktree has no `Library/`, so its first Unity run pays a full import (minutes) before anything executes — including `scripts/run-editmode-tests.sh`, which targets the project inside whichever checkout it lives in. Doc-only and review work needs nothing more.
 
 
 

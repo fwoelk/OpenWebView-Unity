@@ -19,6 +19,7 @@ crashlytics-build.properties
 .vscode/
 *.csproj
 *.sln
+*.slnx
 *.user
 *.userprefs
 *.booproj
