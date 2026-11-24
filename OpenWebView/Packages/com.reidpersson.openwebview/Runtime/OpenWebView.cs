@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -21,13 +23,34 @@ namespace OpenWebViewKit
     public class OpenWebView : MonoBehaviour
     {
         const string BridgeClass = "com.reidpersson.openwebview.OpenWebViewBridge";
+        // Anisotropic sampling level for the mipmapped panel surface (ADR-0004). 4 rather than 9: the
+        // panel is usually near head-on, and max-level anisotropic sampling costs real bandwidth on a
+        // tiled mobile GPU for a case that is not the default viewing geometry.
+        const int PanelAnisoLevel = 4;
+
+        // The shipped capture tier. WebViewPanel.prefab serializes the same value and PanelTierTests
+        // keeps the two in step; before that, the field defaulted to false while the prefab said true,
+        // so "the default" had three different answers depending on how the component was created.
+        internal const bool DefaultUseGpuCompositing = true;
 
         [Header("Page surface")]
         [Tooltip("WebView render resolution in device pixels (also the texture size). Higher = sharper " +
-                 "in the headset, but more CPU for the software draw and more upload bandwidth per frame.")]
+                 "in the headset, but more CPU for the software draw and more upload bandwidth per frame. " +
+                 "Scale it with the panel's angular size: Quest 3 resolves ~18.8 px per degree " +
+                 "horizontally (~23 vertically), and a 1 m panel seen from 1 m subtends ~53°, so 1280 " +
+                 "already delivers ~1.28x the pixels per degree horizontally and ~1.05x vertically at " +
+                 "render scale 1. The URP render scale multiplies those: this project renders at 1.5, " +
+                 "which wants ~1500 px for the same 1 m panel. A panel at 2 m subtends ~28° and needs " +
+                 "~530 px horizontally (~645 vertically) at render scale 1.")]
         [SerializeField] int _width = 1280;
         [Tooltip("WebView render height in device pixels.")]
         [SerializeField] int _height = 1280;
+        [Tooltip("Build a mip pyramid for the page texture and sample it anisotropically (level 4), so the " +
+                 "page stays sharp when the panel is small on screen or viewed at a grazing angle. " +
+                 "Tier A only: the Tier B GPU path displays a captured hardware buffer, which has no mip " +
+                 "levels (ADR-0004). Takes effect on the next resize, or the next time the panel loads. Turning this off " +
+                 "saves the per-frame CPU mip rebuild but reintroduces minification aliasing.")]
+        [SerializeField] bool _useMipmaps = true;
         [Tooltip("Virtual-display density in dpi. Sets devicePixelRatio (= dpi/160) and the page's CSS " +
                  "layout width (= renderWidth * 160 / dpi). Default 250 => dpr 1.5625 and ~819 CSS px at " +
                  "1280 (a comfortable reading width, mildly supersampled for sharpness without too much " +
@@ -45,7 +68,7 @@ namespace OpenWebViewKit
                  "software copy. Falls back automatically to the Tier A software path on unsupported " +
                  "devices. OFF = Tier A (software capture).")]
         [FormerlySerializedAs("_hostOnActivity")]
-        [SerializeField] bool _useGpuCompositing = false;
+        [SerializeField] bool _useGpuCompositing = DefaultUseGpuCompositing;
 
         [Header("Capture")]
         [Tooltip("Target capture rate on the Android side (frames per second).")]
@@ -1007,17 +1030,44 @@ namespace OpenWebViewKit
         void CreatePlaceholderTexture()
         {
             if (_texture != null) Destroy(_texture);
-            _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, false)
+            _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, _useMipmaps)
             {
                 name = "OpenWebView_" + UniqueId(),
                 wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
+                filterMode = FilterMode.Bilinear,
+                // Aniso is inert without a mip chain, so it rides on the same switch.
+                anisoLevel = _useMipmaps ? PanelAnisoLevel : 1
             };
             // Fill with opaque dark grey so the panel is visible before the first frame arrives.
             var fill = _texture.GetRawTextureData<Color32>();
             var placeholder = new Color32(32, 32, 36, 255);
             for (int i = 0; i < fill.Length; i++) fill[i] = placeholder;
-            _texture.Apply(false, false);
+            _texture.Apply(_useMipmaps, false);
+        }
+
+        // Upload one captured frame into the panel texture. A mipmapped texture cannot be filled with
+        // LoadRawTextureData here: that path wants data for every level, and the native capture only
+        // ever holds level 0. Write level 0 on its own and let Apply rebuild the pyramid from it.
+        internal static void UploadFrame(Texture2D texture, IntPtr source, int bytes, bool mipmaps)
+        {
+            if (mipmaps)
+            {
+                unsafe
+                {
+                    var level0 = NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray<byte>(
+                        (void*)source, bytes, Allocator.None);
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+                    NativeArrayUnsafeUtility.SetAtomicSafetyHandle(ref level0,
+                        AtomicSafetyHandle.GetTempUnsafePtrSliceHandle());
+#endif
+                    texture.SetPixelData(level0, 0);
+                }
+            }
+            else
+            {
+                texture.LoadRawTextureData(source, bytes);
+            }
+            texture.Apply(mipmaps, false);
         }
 
         void CreateNativeBridge()
@@ -1114,6 +1164,9 @@ namespace OpenWebViewKit
                     if (!_externalTextureActive)
                     {
                         if (_texture != null) Destroy(_texture);
+                        // No mip chain here: the imported hardware buffer has a single level, and
+                        // CreateExternalTexture's flag asserts the native texture's levels rather than
+                        // generating them (ADR-0004). Tier A is the mipmapped path.
                         _texture = Texture2D.CreateExternalTexture(_width, _height, TextureFormat.RGBA32, false, true, img);
                         _texture.name = "OpenWebView_External_" + UniqueId();
                         _texture.wrapMode = TextureWrapMode.Clamp;
@@ -1134,9 +1187,9 @@ namespace OpenWebViewKit
             if (idx < 0 || _frameBufferAddrs == null || idx >= _frameBufferAddrs.Length) return;
             IntPtr addr = _frameBufferAddrs[idx];
             if (addr == IntPtr.Zero || _frameBytes != _width * _height * 4) return;
-            // Copy straight from the native direct buffer into the texture — no managed allocation.
-            _texture.LoadRawTextureData(addr, _frameBytes);
-            _texture.Apply(false, false);
+            // Straight from the native direct buffer into the texture — no managed allocation — and a
+            // fresh pyramid each time, since every captured frame changes the page (ADR-0004).
+            UploadFrame(_texture, addr, _frameBytes, _useMipmaps);
 #endif
         }
 
