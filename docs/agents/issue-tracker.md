@@ -14,6 +14,28 @@ Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://g
 
 Infer the repo from `git remote -v`; `glab` does this automatically when run inside a clone.
 
+## Merge requests & worktrees (required)
+
+**Every change lands through a merge request opened with `glab`.** Never commit feature work straight to `main`, and never edit in the main checkout — each branch gets its own worktree beside it:
+
+```bash
+git worktree add ../OpenWebView-Unity-worktrees/<slug> -b <type>/<slug> main
+cd ../OpenWebView-Unity-worktrees/<slug>
+git commit …
+git push -u origin <branch>
+glab mr create --title "…" --description "…" --target-branch main
+```
+
+- Branch from `main`, or from the branch you are stacking on when the work depends on an unmerged MR.
+- The main worktree stays on `main`: use it to read history, run `glab`, and manage worktrees — not to edit.
+- Write the MR body with the `/pr` skill's template (Summary, Evidence, Merge Danger).
+- Reference the issue in the description (`Closes #<n>`) so GitLab links and closes it on merge.
+- Review and merge in GitLab; do not merge locally and push `main` afterwards.
+- Remove a worktree once its MR has merged: `git worktree remove ../OpenWebView-Unity-worktrees/<slug>`.
+- A worktree has no `Library/`, so it cannot build until Unity opens it. Doc-only and review work needs nothing more.
+
+
+
 ## Merge requests as a triage surface
 
 **MRs as a request surface: no.** _(Set to `yes` if this repo treats external merge requests as feature requests; `/triage` reads this flag.)_
