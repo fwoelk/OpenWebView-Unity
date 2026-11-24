@@ -78,7 +78,8 @@ Vulkan on Quest. Trade-off: no hardware-accelerated video or WebGL (expected for
 The captured texture carries a mip pyramid and anisotropic filtering (level 4), rebuilt on every
 captured frame, so small or steeply-angled panels stay sharp instead of shimmering. That applies to
 Tier A only — the Tier B GPU path displays a captured hardware buffer, which has no mip levels. See
-[ADR-0004](docs/adr/0004-panel-texture-is-mipmapped.md).
+[ADR-0004](docs/adr/0004-panel-texture-is-mipmapped.md). Resolution is sized for the ~18.8 px per
+degree Quest 3 resolves: a 1 m panel at 1 m subtends ~53°, so the 1280 default is already at parity.
 
 ## Testing
 

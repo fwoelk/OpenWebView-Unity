@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -30,16 +32,16 @@ namespace OpenWebViewKit
         [Tooltip("WebView render resolution in device pixels (also the texture size). Higher = sharper " +
                  "in the headset, but more CPU for the software draw and more upload bandwidth per frame. " +
                  "Scale it with the panel's angular size: Quest 3 resolves ~18.8 px per degree " +
-                 "horizontally, and a 1 m panel seen from 1 m subtends ~53°, so 1280 is already slightly " +
-                 "above 1:1 there (and ~1:1 vertically). A panel at 2 m subtends ~28° and needs ~530 px " +
-                 "for the same sharpness.")]
+                 "horizontally (~23 vertically), and a 1 m panel seen from 1 m subtends ~53°, so 1280 " +
+                 "already delivers ~1.28x the pixels per degree horizontally and ~1.05x vertically. A " +
+                 "panel at 2 m subtends ~28° and needs ~530 px horizontally (~645 vertically).")]
         [SerializeField] int _width = 1280;
         [Tooltip("WebView render height in device pixels.")]
         [SerializeField] int _height = 1280;
         [Tooltip("Build a mip pyramid for the page texture and sample it anisotropically (level 4), so the " +
                  "page stays sharp when the panel is small on screen or viewed at a grazing angle. " +
                  "Tier A only: the Tier B GPU path displays a captured hardware buffer, which has no mip " +
-                 "levels (ADR-0004). Takes effect on the next resize or re-enable. Turning this off " +
+                 "levels (ADR-0004). Takes effect on the next resize, or the next time the panel loads. Turning this off " +
                  "saves the per-frame CPU mip rebuild but reintroduces minification aliasing.")]
         [SerializeField] bool _useMipmaps = true;
         [Tooltip("Virtual-display density in dpi. Sets devicePixelRatio (= dpi/160) and the page's CSS " +
@@ -1036,6 +1038,31 @@ namespace OpenWebViewKit
             _texture.Apply(_useMipmaps, false);
         }
 
+        // Upload one captured frame into the panel texture. A mipmapped texture cannot be filled with
+        // LoadRawTextureData here: that path wants data for every level, and the native capture only
+        // ever holds level 0. Write level 0 on its own and let Apply rebuild the pyramid from it.
+        internal static void UploadFrame(Texture2D texture, IntPtr source, int bytes, bool mipmaps)
+        {
+            if (mipmaps)
+            {
+                unsafe
+                {
+                    var level0 = NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray<byte>(
+                        (void*)source, bytes, Allocator.None);
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+                    NativeArrayUnsafeUtility.SetAtomicSafetyHandle(ref level0,
+                        AtomicSafetyHandle.GetTempUnsafePtrSliceHandle());
+#endif
+                    texture.SetPixelData(level0, 0);
+                }
+            }
+            else
+            {
+                texture.LoadRawTextureData(source, bytes);
+            }
+            texture.Apply(mipmaps, false);
+        }
+
         void CreateNativeBridge()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -1153,11 +1180,9 @@ namespace OpenWebViewKit
             if (idx < 0 || _frameBufferAddrs == null || idx >= _frameBufferAddrs.Length) return;
             IntPtr addr = _frameBufferAddrs[idx];
             if (addr == IntPtr.Zero || _frameBytes != _width * _height * 4) return;
-            // Copy straight from the native direct buffer into the texture — no managed allocation.
-            _texture.LoadRawTextureData(addr, _frameBytes);
-            // Rebuild the pyramid from the new pixels; every captured frame changes the page, so mips
-            // go stale immediately (ADR-0004).
-            _texture.Apply(_useMipmaps, false);
+            // Straight from the native direct buffer into the texture — no managed allocation — and a
+            // fresh pyramid each time, since every captured frame changes the page (ADR-0004).
+            UploadFrame(_texture, addr, _frameBytes, _useMipmaps);
 #endif
         }
 

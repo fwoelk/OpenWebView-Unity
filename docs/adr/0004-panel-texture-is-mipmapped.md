@@ -15,11 +15,18 @@ viewing geometry and cost software draw and upload bandwidth. What was missing i
 filtering**: the texture had no mip chain and `anisoLevel = 1`, so the GPU point-sampled a 1280²
 image down to a few dozen screen pixels, producing the aliasing and shimmer the report describes.
 
-So the panel surface now allocates `mipChain: true` and `anisoLevel = 4` whenever `_mipmaps` is on
+So the panel surface now allocates `mipChain: true` and `anisoLevel = 4` whenever `_useMipmaps` is on
 (default), and `PumpFrame` rebuilds the pyramid with `Apply(updateMipmaps: true)` on every captured
 frame — text changes constantly, so a pyramid built once at load is stale immediately. That rebuild
 is CPU work over the full 1280² RGBA32 image at 12 Hz plus ~33% texture memory; it is the cost this
 decision buys, and it is why the switch exists.
+
+The rebuild also changes how a frame is uploaded. `LoadRawTextureData` demands data for *every* level,
+and the native capture only ever holds level 0, so a mipmapped surface cannot use the old
+copy-the-whole-buffer path at all — it would fail every frame on device. `UploadFrame` therefore views
+the capture buffer as a `NativeArray<byte>` and writes level 0 with `SetPixelData`, leaving `Apply` to
+rebuild the rest. That seam is covered by EditMode tests, because the failure it guards against is
+otherwise only visible on a headset.
 
 The GPU (Tier B) path cannot follow. It displays a `VkImage` imported from an `AHardwareBuffer` that
 the `VirtualDisplay` composited into, wrapped with `Texture2D.CreateExternalTexture`. That buffer has
