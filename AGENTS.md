@@ -2,11 +2,11 @@
 
 ### Issue tracker
 
-Issues live in GitLab Issues on `gitlab.iue.haw-kiel.de/ai/openwebview-unity`, driven by the `glab` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `fwoelk/OpenWebView-Unity` (a fork of `rwpersson/OpenWebView-Unity`), driven by the `gh` CLI. Run `gh repo set-default fwoelk/OpenWebView-Unity` once per clone, or `gh` targets the upstream parent. See `docs/agents/issue-tracker.md`.
 
-### Merge requests
+### Pull requests
 
-Always open merge requests with `glab` on GitLab — branch, push, `glab mr create`. Never push feature work straight to `main`. See `docs/agents/issue-tracker.md`.
+Always open pull requests with `gh` on GitHub — branch, push, `gh pr create --repo fwoelk/OpenWebView-Unity`. Never push feature work straight to `main`. See `docs/agents/issue-tracker.md`.
 
 ### Worktrees
 
@@ -26,7 +26,7 @@ Reviewers read `CODING_STANDARDS.md`. Consumers' domain vocabulary is `GLOSSARY.
 
 ### Triage labels
 
-The five canonical triage roles map 1:1 to default GitLab label strings. See `docs/agents/triage-labels.md`.
+The five canonical triage roles map 1:1 to default GitHub label strings. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
