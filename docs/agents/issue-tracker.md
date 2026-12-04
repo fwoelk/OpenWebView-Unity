@@ -1,79 +1,73 @@
-# Issue tracker: GitHub
+# Issue tracker: GitLab
 
-Issues and specs for this repo live as GitHub issues on `fwoelk/OpenWebView-Unity`. Use the [`gh`](https://cli.github.com) CLI for all operations.
-
-## Setup (once per clone)
-
-This repo is a fork of `rwpersson/OpenWebView-Unity`. **`gh` defaults to the upstream parent of a fork**, so without this step `gh issue` and `gh pr` act on the wrong repo:
-
-```bash
-gh repo set-default fwoelk/OpenWebView-Unity
-```
-
-Authenticate with `gh auth login` (HTTPS, browser flow, so 2FA is handled in the browser). Pushing workflow files needs the `workflow` scope: `gh auth refresh -s workflow`.
+Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://gitlab.com/gitlab-org/cli) CLI for all operations.
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. For a multi-line body, write it to a file and pass `--body-file <path>`. Never use `--body-file -` or omit the body: stdin and the editor prompt block forever without a TTY.
-- **Read an issue**: `gh issue view <number> --comments`. Use `--json <fields>` for machine-readable output.
-- **List issues**: `gh issue list --json number,title,labels,state` with appropriate `--label` filters; add `--state all` to include closed ones.
-- **Comment on an issue**: `gh issue comment <number> --body "..."`.
-- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Multiple labels can be comma-separated or by repeating the flag.
-- **Close**: `gh issue close <number> --comment "..."` posts the explanation and closes in one call.
-- **Pull requests**: `gh pr create`, `gh pr view`, `gh pr comment`, etc.
+- **Create an issue**: `glab issue create --title "..." --description "..."`. For a multi-line body, write it to a file and pass it as an argument: `--description "$(cat body.md)"`. Always pass the body directly — `--description -` and any editor prompt block forever without a TTY.
+- **Read an issue**: `glab issue view <number> --comments`. Use `-F json` for machine-readable output.
+- **List issues**: `glab issue list -O json` with appropriate `--label` filters.
+- **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
+- **Apply / remove labels**: `glab issue update <number> --label "..."` / `--unlabel "..."`. Multiple labels can be comma-separated or by repeating the flag.
+- **Close**: `glab issue close <number>`. `glab issue close` does not accept a closing comment, so post the explanation first with `glab issue note <number> --message "..."`, then close.
+- **Merge requests**: GitLab calls PRs "merge requests". Use `glab mr create`, `glab mr view`, `glab mr note`, etc., the same shape as `gh pr ...` with `mr` in place of `pr` and `note`/`--message` in place of `comment`/`--body`.
 
-## Pull requests & worktrees (required)
+Infer the repo from `git remote -v`; `glab` does this automatically when run inside a clone.
 
-**Every change lands through a pull request opened with `gh`.** Never commit feature work straight to `main`, and never edit in the main checkout — each branch gets its own worktree beside it:
+## When `glab` is slow or silent
+
+- **~5–6 s per call** (everything else against the same host is ~1 s) is a TLS path problem, not auth, DNS or the token. Go ≥1.24 leads the ClientHello with the post-quantum `X25519MLKEM768` key share, and the proxy in front of GitLab stalls the larger ClientHello for ~4 s. Prefix `GODEBUG=tlsmlkem=0` to skip it.
+- **No output for minutes** means hung, not slow. Check for a prompt or a `-` stdin argument, kill it, and re-run with the input passed as an argument.
+
+## Merge requests & worktrees (required)
+
+**Every change lands through a merge request opened with `glab`.** Never commit feature work straight to `main`, and never edit in the main checkout — each branch gets its own worktree beside it:
 
 ```bash
 git worktree add ../OpenWebView-Unity-worktrees/<slug> -b <type>/<slug> main
 cd ../OpenWebView-Unity-worktrees/<slug>
 git commit …
 git push -u origin <branch>
-gh pr create --repo fwoelk/OpenWebView-Unity --title "…" --body "…" --base main
+glab mr create --title "…" --description "…" --target-branch main
 ```
 
-- Branch from `main`, or from the branch you are stacking on when the work depends on an unmerged PR.
-- The main worktree stays on `main`: use it to read history, run `gh`, and manage worktrees — not to edit.
-- Always pass `--repo fwoelk/OpenWebView-Unity` to `gh pr create` (or run `gh repo set-default` first); otherwise it targets the upstream parent.
-- Write the PR body with the `/pr` skill's template (Summary, Evidence, Merge Danger).
-- Reference the issue in the description (`Closes #<n>`) so GitHub links and closes it on merge.
-- Review and merge in GitHub; do not merge locally and push `main` afterwards.
-- Remove a worktree once its PR has merged: `git worktree remove ../OpenWebView-Unity-worktrees/<slug>`.
+- Branch from `main`, or from the branch you are stacking on when the work depends on an unmerged MR.
+- The main worktree stays on `main`: use it to read history, run `glab`, and manage worktrees — not to edit.
+- Write the MR body with the `/pr` skill's template (Summary, Evidence, Merge Danger).
+- Reference the issue in the description (`Closes #<n>`) so GitLab links and closes it on merge.
+- Review and merge in GitLab; do not merge locally and push `main` afterwards.
+- Remove a worktree once its MR has merged: `git worktree remove ../OpenWebView-Unity-worktrees/<slug>`.
 - A worktree has no `Library/`, so its first Unity run pays a full import (minutes) before anything executes — including `scripts/run-editmode-tests.sh`, which targets the project inside whichever checkout it lives in. Doc-only and review work needs nothing more.
 
-## When `gh` is silent
 
-No output for minutes means hung, not slow. Check for a prompt or a `-` stdin argument, kill it, and re-run with the input passed as an argument.
 
-## Pull requests as a triage surface
+## Merge requests as a triage surface
 
-**PRs as a request surface: no.** _(Set to `yes` if this repo treats external pull requests as feature requests; `/triage` reads this flag.)_
+**MRs as a request surface: no.** _(Set to `yes` if this repo treats external merge requests as feature requests; `/triage` reads this flag.)_
 
-When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
+When set to `yes`, MRs run through the same labels and states as issues, using the `glab mr` equivalents:
 
-- **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: `gh pr list --json number,title,author,authorAssociation`, then keep only PRs whose `authorAssociation` is not `OWNER`/`MEMBER`/`COLLABORATOR` (a contributor's PR, not a maintainer's in-flight work).
-- **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
+- **Read an MR**: `glab mr view <number> --comments` and `glab mr diff <number>` for the diff.
+- **List external MRs for triage**: `glab mr list -O json`, then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
+- **Comment / label / close**: `glab mr note`, `glab mr update --label`/`--unlabel`, `glab mr close`.
 
-GitHub numbers issues and PRs from one shared sequence, so `#42` is either an issue or a PR; `gh issue view 42` and `gh pr view 42` tell which.
+Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous once you know which surface the maintainer means.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a GitHub issue.
+Create a GitLab issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `gh issue view <number> --comments`.
+Run `glab issue view <number> --comments`.
 
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its body, attached to the map as a native **sub-issue**, and labelled `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Attach it with `gh api -X POST repos/:owner/:repo/issues/<map>/sub_issues -F sub_issue_id=<child-database-id>` (the database id is `gh api repos/:owner/:repo/issues/<child> --jq .id`, not the issue number). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native "blocked by" dependency**, the canonical, UI-visible representation. Add it with `gh api -X POST repos/:owner/:repo/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-database-id>`. If the API is unavailable, fall back to a `Blocked by: #<n>, #<n>` line at the top of the body. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: list the map's children with `gh api repos/:owner/:repo/issues/<map>/sub_issues`, keeping open issues that carry a `wayfinder:<type>` label; drop any with an open blocker: a native dependency to an open issue (`gh api repos/:owner/:repo/issues/<child>/dependencies/blocked_by`), or an open issue in the `Blocked by` line, or an assignee; first in map order wins.
-- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
-- **Resolve**: `gh issue close <n> --comment "<answer>"`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description, linked to the map (`glab issue create --linked-issues <map> --link-type relates_to`), and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: GitLab's **native blocking link**, the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
+- **Frontier query**: list the map's children with `glab api projects/:id/issues/<map>/links`, keeping open issues that carry a `wayfinder:<type>` label; drop any with an open blocker: a native `blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line, or an assignee; first in map order wins.
+- **Claim**: `glab issue update <n> --assignee @me`, the session's first write.
+- **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
