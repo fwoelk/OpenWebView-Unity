@@ -28,6 +28,10 @@ Reviewers read `CODING_STANDARDS.md`. Consumers' domain vocabulary is `GLOSSARY.
 
 The five canonical triage roles map 1:1 to default GitLab label strings. See `docs/agents/triage-labels.md`.
 
+### GitHub mirror
+
+GitLab is the source of truth; the GitHub fork is a push-only mirror of `main` and tags. Sync steps, release copy and the credential setup are in `docs/agents/github-mirror.md`.
+
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
