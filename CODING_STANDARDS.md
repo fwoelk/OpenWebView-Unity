@@ -23,10 +23,10 @@ declaring the same friend assembly is legal but leaves two places to edit.
 ## A derived number lives in one place
 
 A number with a derivation — a px-per-degree budget, a frame cost, a byte count — is stated once, in
-the ADR that justifies it. Every other site (tooltip, README, issue, MR body) cites the ADR rather
+the ADR that justifies it. Every other site (tooltip, README, issue, PR body) cites the ADR rather
 than restating the arithmetic.
 
-The failure this prevents: three copies that disagree with each other inside a single merge request.
+The failure this prevents: three copies that disagree with each other inside a single pull request.
 
 ## Vocabulary follows the glossary
 
